@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 0 * * *' # Daily at midnight UTC
+  push:
+    branches:
+      - main
+    paths:
+      - 'images/Dockerfile'
+      - '.github/workflows/release-fork.yml'
 
 jobs:
   merge-upstream:
@@ -331,10 +337,12 @@ jobs:
 
   publish-image:
     needs: [merge-upstream, check, release]
-    # Publish after a new release, or rebuild the current release's image when
-    # only the image changed. A skipped release must not hide a failed build.
+    # Publish after a new release, when the custom image definition changes,
+    # or when manually requested. A skipped release must not hide a failed build.
     if: >-
       !cancelled() && needs.check.result == 'success' && (
+        github.event_name == 'push' ||
+        github.event_name == 'workflow_dispatch' ||
         needs.release.result == 'success' ||
         (needs.check.outputs.should_release == 'false' && needs.merge-upstream.outputs.image_changed == 'true')
       )
@@ -368,14 +376,11 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./images
-          platforms: |
-            linux/amd64
-            linux/arm64
+          # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
+          platforms: linux/amd64
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.check.outputs.version }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          build-args: |
-            RUNNER_VERSION=${{ needs.check.outputs.version }}
           push: true
           labels: |
             org.opencontainers.image.source=${{github.server_url}}/${{github.repository}}
