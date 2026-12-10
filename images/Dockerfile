@@ -1,84 +1,73 @@
-# Source: https://github.com/dotnet/dotnet-docker
-FROM mcr.microsoft.com/dotnet/runtime-deps:8.0-noble AS build
+FROM ghcr.io/falcondev-oss/actions-runner:latest@sha256:45492c3e7f1490f1607282283dfee5c41d61728ca1d13b46f06b80ada585fd7a
 
-ARG TARGETOS
-ARG TARGETARCH
-ARG RUNNER_VERSION
-ARG RUNNER_CONTAINER_HOOKS_VERSION=0.9.0
-ARG DOCKER_VERSION=29.10.1
-ARG BUILDX_VERSION=0.39.1
+USER root
 
-RUN apt update -y && apt install curl unzip -y
+ARG TARGETARCH=amd64
+ARG NODE_VERSION=26.14.0
+ARG GH_VERSION=2.106.0
+ARG ANDROID_CMDLINE_TOOLS_VERSION=17093898
 
-WORKDIR /actions-runner
-RUN export RUNNER_ARCH=${TARGETARCH} \
-    && if [ "$RUNNER_ARCH" = "amd64" ]; then export RUNNER_ARCH=x64 ; fi \
-    && curl -f -L -o runner.tar.gz https://github.com/falcondev-oss/github-actions-runner/releases/download/v${RUNNER_VERSION}/actions-runner-${TARGETOS}-${RUNNER_ARCH}-${RUNNER_VERSION}.tar.gz \
-    && tar xzf ./runner.tar.gz \
-    && rm runner.tar.gz
+ENV ANDROID_HOME=/usr/local/lib/android/sdk
+ENV ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
 
-RUN curl -f -L -o runner-container-hooks.zip https://github.com/actions/runner-container-hooks/releases/download/v${RUNNER_CONTAINER_HOOKS_VERSION}/actions-runner-hooks-k8s-${RUNNER_CONTAINER_HOOKS_VERSION}.zip \
-    && unzip ./runner-container-hooks.zip -d ./k8s \
-    && rm runner-container-hooks.zip
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    build-essential \
+    openjdk-21-jre-headless \
+    pkg-config \
+    python3-pip \
+    python3-venv \
+    xz-utils \
+    zip \
+  && rm -rf /var/lib/apt/lists/*
 
-RUN curl -f -L -o runner-container-hooks.zip https://github.com/actions/runner-container-hooks/releases/download/v${RUNNER_CONTAINER_HOOKS_VERSION}/actions-runner-hooks-k8s-novolume-${RUNNER_CONTAINER_HOOKS_VERSION}.zip \
-    && unzip ./runner-container-hooks.zip -d ./k8s-novolume \
-    && rm runner-container-hooks.zip
+# Node.js + npm/npx
+RUN set -eux; \
+  case "${TARGETARCH}" in \
+    amd64) node_arch=x64 ;; \
+    arm64) node_arch=arm64 ;; \
+    *) echo "unsupported arch: ${TARGETARCH}"; exit 1 ;; \
+  esac; \
+  curl -fsSLO "https://nodejs.org/download/release/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"; \
+  curl -fsSLO "https://nodejs.org/download/release/v${NODE_VERSION}/SHASUMS256.txt"; \
+  grep " node-v${NODE_VERSION}-linux-${node_arch}.tar.xz\$" SHASUMS256.txt | sha256sum -c -; \
+  tar -xJf "node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" --strip-components=1 -C /usr/local; \
+  rm -f node-v*.tar.xz SHASUMS256.txt
 
-RUN export RUNNER_ARCH=${TARGETARCH} \
-    && if [ "$RUNNER_ARCH" = "amd64" ]; then export DOCKER_ARCH=x86_64 ; fi \
-    && if [ "$RUNNER_ARCH" = "arm64" ]; then export DOCKER_ARCH=aarch64 ; fi \
-    && curl -fLo docker.tgz https://download.docker.com/${TARGETOS}/static/stable/${DOCKER_ARCH}/docker-${DOCKER_VERSION}.tgz \
-    && tar zxvf docker.tgz \
-    && rm -rf docker.tgz \
-    && mkdir -p /usr/local/lib/docker/cli-plugins \
-    && curl -fLo /usr/local/lib/docker/cli-plugins/docker-buildx \
-    "https://github.com/docker/buildx/releases/download/v${BUILDX_VERSION}/buildx-v${BUILDX_VERSION}.linux-${TARGETARCH}" \
-    && chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
+# GitHub CLI
+RUN set -eux; \
+  case "${TARGETARCH}" in \
+    amd64) gh_arch=amd64 ;; \
+    arm64) gh_arch=arm64 ;; \
+    *) echo "unsupported arch: ${TARGETARCH}"; exit 1 ;; \
+  esac; \
+  curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${gh_arch}.tar.gz"; \
+  curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt"; \
+  grep "gh_${GH_VERSION}_linux_${gh_arch}.tar.gz\$" "gh_${GH_VERSION}_checksums.txt" | sha256sum -c -; \
+  tar -xzf "gh_${GH_VERSION}_linux_${gh_arch}.tar.gz"; \
+  install -m 0755 "gh_${GH_VERSION}_linux_${gh_arch}/bin/gh" /usr/local/bin/gh; \
+  rm -rf gh_*
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:8.0-noble
-
-ENV DEBIAN_FRONTEND=noninteractive
-ENV RUNNER_MANUALLY_TRAP_SIG=1
-ENV ACTIONS_RUNNER_PRINT_LOG_TO_STDOUT=1
-ENV ImageOS=ubuntu24
-
-# 'gpg-agent' and 'software-properties-common' are needed for the 'add-apt-repository' command that follows.
-#
-# 'libatomic1' provides libatomic.so.1, which the official Node.js binaries link against starting with
-# Node.js 25 (verified with `readelf -d bin/node`: absent in v24.x, present in v25.x and v26.x on both
-# linux-x64 and linux-arm64). It is not part of the dotnet/runtime-deps base image, so a job that
-# provisions Node with actions/setup-node fails at exec time with
-#   node: error while loading shared libraries: libatomic.so.1: cannot open shared object file
-# See https://github.com/actions/runner/issues/4591.
-#
-# It is installed from Ubuntu 'main' (source package gcc-14) in the same apt transaction as the packages
-# above, so it introduces no new repository or trust anchor, adds no executables to the image, and costs
-# ~50 kB installed. Installing a compiler toolchain (build-essential/gcc) to obtain the same library would
-# be a far larger attack surface and is deliberately avoided.
-RUN apt update -y \
-    && apt install -y --no-install-recommends sudo lsb-release gpg-agent software-properties-common curl jq unzip libatomic1 \
-    && rm -rf /var/lib/apt/lists/*
-
-# Configure git-core/ppa based on guidance here:  https://git-scm.com/download/linux
-RUN add-apt-repository ppa:git-core/ppa \
-    && apt update -y \
-    && apt install -y git \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN adduser --disabled-password --gecos "" --uid 1001 runner \
-    && groupadd docker --gid 123 \
-    && usermod -aG sudo runner \
-    && usermod -aG docker runner \
-    && echo "%sudo   ALL=(ALL:ALL) NOPASSWD:ALL" > /etc/sudoers \
-    && echo "Defaults env_keep += \"DEBIAN_FRONTEND\"" >> /etc/sudoers \
-    && chmod 777 /home/runner
-
-WORKDIR /home/runner
-
-COPY --chown=runner:docker --from=build /actions-runner .
-COPY --from=build /usr/local/lib/docker/cli-plugins/docker-buildx /usr/local/lib/docker/cli-plugins/docker-buildx
-
-RUN install -o root -g root -m 755 docker/* /usr/bin/ && rm -rf docker
+# Android SDK for the React Native/Expo builds. Current command-line tools
+# deprecate sdkmanager in favor of the non-interactive Android CLI.
+RUN set -eux; \
+  mkdir -p "${ANDROID_HOME}/cmdline-tools"; \
+  curl -fsSL -o /tmp/android-cmdline-tools.zip \
+    "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip"; \
+  unzip -q /tmp/android-cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools"; \
+  mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" \
+     "${ANDROID_HOME}/cmdline-tools/latest"; \
+  "${ANDROID_HOME}/cmdline-tools/latest/bin/android" --sdk="${ANDROID_HOME}" \
+    sdk install \
+    platform-tools \
+    platforms/android-35 \
+    platforms/android-36 \
+    platforms/android-37.0 \
+    build-tools/37.0.0 \
+    cmake/3.30.5 \
+    ndk/27.1.12297006; \
+  chown -R runner:runner "${ANDROID_HOME}"; \
+  rm -f /tmp/android-cmdline-tools.zip
 
 USER runner
