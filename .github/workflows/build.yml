@@ -21,7 +21,8 @@ permissions:
 jobs:
   docker:
     # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
-    runs-on: ubuntu-latest
+    # Keep fork PRs off self-hosted runners because this repository is public.
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,7 +44,7 @@ jobs:
 
       - name: Test workflow toolchain
         run: |
-          docker run --rm ${{ github.sha }}:latest bash -c 'set -euo pipefail; node --version; npm --version; gh --version; java -version; python3 --version; python3 -m pip --version; test -x "$ANDROID_HOME/cmdline-tools/latest/bin/android"; test -d "$ANDROID_HOME/platform-tools"; test -d "$ANDROID_HOME/platforms/android-37.0"; test -d "$ANDROID_HOME/build-tools/37.0.0"; test -d "$ANDROID_HOME/ndk/27.1.12297006"; test -d "$ANDROID_HOME/cmake/3.30.5"'
+          docker run --rm ${{ github.sha }}:latest bash -c 'set -euo pipefail; node --version; npm --version; gh --version; java -version; python3 --version; python3 -m pip --version; zip --version; test -x "$ANDROID_HOME/cmdline-tools/latest/bin/android"; test -d "$ANDROID_HOME/platform-tools"; test -d "$ANDROID_HOME/platforms/android-37.0"; test -d "$ANDROID_HOME/build-tools/37.0.0"; test -d "$ANDROID_HOME/ndk/27.1.12297006"; test -d "$ANDROID_HOME/cmake/3.30.5"'
 
       # Regression test for https://github.com/actions/runner/issues/4591.
       # Node.js 25+ links against libatomic.so.1, which the dotnet/runtime-deps base image does not ship,
