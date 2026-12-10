@@ -21,7 +21,8 @@ permissions:
 jobs:
   docker:
     # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
-    runs-on: ubuntu-latest
+    # Keep fork PRs off self-hosted runners because this repository is public.
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v7
 
