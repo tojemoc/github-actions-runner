@@ -1,139 +1,54 @@
-name: Runner CI
+name: Runner image CI
 
 on:
   workflow_dispatch:
   push:
     branches:
-    - main
-    - releases/*
-    paths-ignore:
-    - '**.md'
+      - main
+    paths:
+      - 'images/Dockerfile'
+      - '.github/workflows/build.yml'
   pull_request:
     branches:
-    - '**'
-    paths-ignore:
-    - '**.md'
+      - '**'
+    paths:
+      - 'images/Dockerfile'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 jobs:
-  hashfiles:
-    strategy:
-      matrix:
-        node: ['22.22.1', '24']
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src/Misc/expressionFunc/hashFiles
-    env:
-      HUSKY: '0'
-    steps:
-    - uses: actions/checkout@v7
-
-    - uses: actions/setup-node@v7
-      with:
-        node-version: ${{ matrix.node }}
-        cache: npm
-        cache-dependency-path: src/Misc/expressionFunc/hashFiles/package-lock.json
-
-    - run: npm ci
-
-    - run: npm run format-check && npm run lint && npm test && npm run build
-
-  build:
-    strategy:
-      matrix:
-        runtime: [ linux-x64, linux-arm64, win-x64, win-arm64, osx-x64, osx-arm64 ]
-        include:
-        - runtime: linux-x64
-          os: ubuntu-latest
-          devScript: ./dev.sh
-
-        - runtime: linux-arm64
-          os: ubuntu-latest
-          devScript: ./dev.sh
-
-        - runtime: osx-x64
-          os: macOS-latest
-          devScript: ./dev.sh
-
-        - runtime: osx-arm64
-          os: macOS-latest
-          devScript: ./dev.sh
-
-        - runtime: win-x64
-          os: windows-latest
-          devScript: ./dev
-
-        - runtime: win-arm64
-          os: windows-latest
-          devScript: ./dev
-
-    runs-on: ${{ matrix.os }}
-    steps:
-    - uses: actions/checkout@v7
-
-    # Build runner layout
-    - name: Build & Layout Release
-      run: |
-        ${{ matrix.devScript }} layout Release ${{ matrix.runtime }}
-      working-directory: src
-
-    # Run tests
-    - name: L0
-      run: |
-        ${{ matrix.devScript }} test
-      working-directory: src
-      if: matrix.runtime != 'linux-arm64' && matrix.runtime != 'osx-arm64' && matrix.runtime != 'win-arm64'
-
-    # Create runner package tar.gz/zip
-    - name: Package Release
-      if: github.event_name != 'pull_request'
-      run: |
-        ${{ matrix.devScript }} package Release ${{ matrix.runtime }}
-      working-directory: src
-
-    # Upload runner package tar.gz/zip as artifact
-    - name: Publish Artifact
-      if: github.event_name != 'pull_request'
-      uses: actions/upload-artifact@v7
-      with:
-        name: runner-package-${{ matrix.runtime }}
-        path: |
-          _package
-
   docker:
     # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-    - name: Setup Docker buildx
-      uses: docker/setup-buildx-action@v4
+      - name: Setup Docker buildx
+        uses: docker/setup-buildx-action@v4
 
-    - name: Build Docker image
-      uses: docker/build-push-action@v7
-      with:
-        context: ./images
-        load: true
-        platforms: linux/amd64
-        tags: |
-          ${{ github.sha }}:latest
+      - name: Build Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./images
+          load: true
+          platforms: linux/amd64
+          tags: |
+            ${{ github.sha }}:latest
 
-    - name: Test Docker image
-      run: |
-        docker run --rm ${{ github.sha }}:latest ./run.sh --version
+      - name: Test Docker image
+        run: |
+          docker run --rm ${{ github.sha }}:latest ./run.sh --version
 
-    - name: Test workflow toolchain
-      run: |
-        docker run --rm ${{ github.sha }}:latest bash -c 'set -euo pipefail; node --version; npm --version; gh --version; python3 --version; test -x "$ANDROID_HOME/cmdline-tools/latest/bin/android"; test -d "$ANDROID_HOME/platform-tools"; test -d "$ANDROID_HOME/platforms/android-37.0"; test -d "$ANDROID_HOME/build-tools/37.0.0"; test -d "$ANDROID_HOME/ndk/27.1.12297006"; test -d "$ANDROID_HOME/cmake/3.30.5"'
+      - name: Test workflow toolchain
+        run: |
+          docker run --rm ${{ github.sha }}:latest bash -c 'set -euo pipefail; node --version; npm --version; gh --version; java -version; python3 --version; python3 -m pip --version; test -x "$ANDROID_HOME/cmdline-tools/latest/bin/android"; test -d "$ANDROID_HOME/platform-tools"; test -d "$ANDROID_HOME/platforms/android-37.0"; test -d "$ANDROID_HOME/build-tools/37.0.0"; test -d "$ANDROID_HOME/ndk/27.1.12297006"; test -d "$ANDROID_HOME/cmake/3.30.5"'
 
-    # Regression test for https://github.com/actions/runner/issues/4591.
-    # Node.js 25+ links against libatomic.so.1, which the dotnet/runtime-deps base image does not ship,
-    # so actions/setup-node with a modern Node version breaks unless the image installs libatomic1.
-    - name: Test Docker image provides Node.js 25+ runtime dependencies
-      run: |
-        docker run --rm ${{ github.sha }}:latest \
-          bash -c 'set -euo pipefail; "$(command -v ldconfig || echo /sbin/ldconfig)" -p | grep -F -- "libatomic.so.1"'
-  
+      # Regression test for https://github.com/actions/runner/issues/4591.
+      # Node.js 25+ links against libatomic.so.1, which the dotnet/runtime-deps base image does not ship,
+      # so actions/setup-node with a modern Node version breaks unless the image installs libatomic1.
+      - name: Test Docker image provides Node.js 25+ runtime dependencies
+        run: |
+          docker run --rm ${{ github.sha }}:latest \
+            bash -c 'set -euo pipefail; "$(command -v ldconfig || echo /sbin/ldconfig)" -p | grep -F -- "libatomic.so.1"'
