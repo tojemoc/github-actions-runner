@@ -3,7 +3,7 @@ name: Runner image CD
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 * * *' # Rebuild daily to pick up updates to the base runner image.
+    - cron: '0 0 * * *' # Rebuild daily for current Ubuntu package updates; base image digest updates arrive separately.
   push:
     branches:
       - main

@@ -1,4 +1,4 @@
-FROM ghcr.io/falcondev-oss/actions-runner:latest
+FROM ghcr.io/falcondev-oss/actions-runner:latest@sha256:45492c3e7f1490f1607282283dfee5c41d61728ca1d13b46f06b80ada585fd7a
 
 USER root
 
