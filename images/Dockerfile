@@ -70,4 +70,6 @@ RUN set -eux; \
   chown -R runner:runner "${ANDROID_HOME}"; \
   rm -f /tmp/android-cmdline-tools.zip
 
+COPY start-runner.sh /usr/local/bin/start-runner
+
 USER runner

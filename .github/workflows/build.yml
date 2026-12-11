@@ -6,13 +6,13 @@ on:
     branches:
       - main
     paths:
-      - 'images/Dockerfile'
+      - 'images/**'
       - '.github/workflows/build.yml'
   pull_request:
     branches:
       - '**'
     paths:
-      - 'images/Dockerfile'
+      - 'images/**'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -41,6 +41,10 @@ jobs:
       - name: Test Docker image
         run: |
           docker run --rm ${{ github.sha }}:latest ./run.sh --version
+
+      - name: Test runner startup registration flow
+        run: |
+          docker run --rm -i ${{ github.sha }}:latest bash -s < images/test-start-runner.sh
 
       - name: Test workflow toolchain
         run: |

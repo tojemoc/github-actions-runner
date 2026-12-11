@@ -15,6 +15,9 @@
 !.vscode/launch.json
 !.vscode/tasks.json
 
+# local secrets
+.env
+
 # output
 node_modules
 _downloads
