@@ -71,5 +71,6 @@ RUN set -eux; \
   rm -f /tmp/android-cmdline-tools.zip
 
 COPY start-runner.sh /usr/local/bin/start-runner
+COPY watchtower-pre-update.sh /usr/local/bin/watchtower-pre-update
 
 USER runner

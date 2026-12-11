@@ -62,3 +62,26 @@ if [[ -e /tmp/curl-args || -e /tmp/config-args ]]; then
   echo 'configured runner must not register again' >&2
   exit 1
 fi
+
+/usr/local/bin/watchtower-pre-update
+
+cp "$(command -v sleep)" /tmp/Runner.Worker
+chmod +x /tmp/Runner.Worker
+/tmp/Runner.Worker 60 &
+worker_pid=$!
+if /usr/local/bin/watchtower-pre-update >/tmp/watchtower-output 2>&1; then
+  kill "${worker_pid}"
+  echo 'busy runner was not detected' >&2
+  exit 1
+else
+  watchtower_status=$?
+fi
+kill "${worker_pid}"
+wait "${worker_pid}" 2>/dev/null || true
+
+if [[ "${watchtower_status}" -ne 75 ]]; then
+  echo "busy runner hook exited ${watchtower_status}, expected 75" >&2
+  exit 1
+fi
+grep -Fq 'runner busy' /tmp/watchtower-output
+/usr/local/bin/watchtower-pre-update

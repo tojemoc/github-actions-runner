@@ -1,11 +1,12 @@
 # GitHub Actions cache server + self-hosted runners for the two GitHub orgs.
 # Usage:
-#   1. Create a .env file with DOCKER_GID, ORG_A_PAT, and ORG_B_PAT.
-#      The PATs need the organization Self-hosted runners read/write permission.
+#   1. Create a .env file with DOCKER_GID, CACHE_SERVER_URL, ORG_A_PAT, and ORG_B_PAT.
+#      CACHE_SERVER_URL must be reachable from job containers, usually http://<host-ip>:3000
+#      with no trailing slash. The PATs need the organization Self-hosted runners read/write permission.
 #   2. docker compose up -d
 
 x-runner-env: &runner-env
-  CUSTOM_ACTIONS_RESULTS_URL: http://cache-server:3000/   # trailing slash matters
+  CUSTOM_ACTIONS_RESULTS_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}/   # trailing slash matters
   RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,linux,cached}
 
 x-tojemoc-env: &tojemoc-env
@@ -27,6 +28,8 @@ x-runner: &runner
     - "${DOCKER_GID:?set DOCKER_GID in .env}"
   volumes:
     - /var/run/docker.sock:/var/run/docker.sock
+  labels:
+    com.centurylinklabs.watchtower.lifecycle.pre-update: /usr/local/bin/watchtower-pre-update
   command: ["/usr/local/bin/start-runner"]
 
 services:
@@ -38,17 +41,21 @@ services:
     environment:
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_POLL_INTERVAL=3600
+      - WATCHTOWER_LIFECYCLE_HOOKS=true
 
   cache-server:
     image: ghcr.io/falcondev-oss/github-actions-cache-server:latest
     restart: unless-stopped
     environment:
-      # Must be reachable FROM THE RUNNERS, so use the service name, not localhost.
-      API_BASE_URL: http://cache-server:3000
+      # Must be reachable from containers created by runner jobs, not only from the runners.
+      API_BASE_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}
       STORAGE_DRIVER: filesystem
       STORAGE_FILESYSTEM_PATH: /data/cache
       DB_DRIVER: sqlite
       DB_SQLITE_PATH: /data/cache-server.db
+    # Runner-created job containers reach this through the host address.
+    ports:
+      - "3000:3000"
     volumes:
       - cache-data:/data
 
