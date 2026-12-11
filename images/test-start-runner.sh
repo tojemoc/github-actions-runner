@@ -69,6 +69,19 @@ cp "$(command -v sleep)" /tmp/Runner.Worker
 chmod +x /tmp/Runner.Worker
 /tmp/Runner.Worker 60 &
 worker_pid=$!
+worker_ready=false
+for _ in {1..20}; do
+  if ps -p "${worker_pid}" -o args= | grep -Fq '/tmp/Runner.Worker'; then
+    worker_ready=true
+    break
+  fi
+  sleep 0.1
+done
+if [[ "${worker_ready}" != true ]]; then
+  kill "${worker_pid}" 2>/dev/null || true
+  echo 'fake worker did not start' >&2
+  exit 1
+fi
 if /usr/local/bin/watchtower-pre-update >/tmp/watchtower-output 2>&1; then
   kill "${worker_pid}"
   echo 'busy runner was not detected' >&2

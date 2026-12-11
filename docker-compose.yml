@@ -29,6 +29,7 @@ x-runner: &runner
   volumes:
     - /var/run/docker.sock:/var/run/docker.sock
   labels:
+    com.centurylinklabs.watchtower.enable: "true"
     com.centurylinklabs.watchtower.lifecycle.pre-update: /usr/local/bin/watchtower-pre-update
   command: ["/usr/local/bin/start-runner"]
 
@@ -36,16 +37,21 @@ services:
   watchtower:
     image: beatkind/watchtower
     restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_POLL_INTERVAL=3600
       - WATCHTOWER_LIFECYCLE_HOOKS=true
+      - WATCHTOWER_LABEL_ENABLE=true
 
   cache-server:
     image: ghcr.io/falcondev-oss/github-actions-cache-server:latest
     restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
     environment:
       # Must be reachable from containers created by runner jobs, not only from the runners.
       API_BASE_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}
