@@ -40,6 +40,7 @@ output=$(
   ORG=tojemoc \
   RUNNER_NAME=test-runner \
   RUNNER_LABELS=test-label,cached \
+  RUNNER_GROUP=sofie \
   /usr/local/bin/start-runner
 )
 
@@ -52,6 +53,22 @@ assert_output_line 'https://github.com/tojemoc'
 assert_output_line 'fresh-token'
 assert_output_line 'test-runner'
 assert_output_line 'test-label,cached'
+assert_output_line '--runnergroup'
+assert_output_line 'sofie'
+
+rm -f .runner /tmp/curl-args /tmp/config-args
+output=$(
+  PATH="/tmp/test-bin:$PATH" \
+  GH_PAT=secret \
+  ORG=tojemoc \
+  RUNNER_NAME=test-runner \
+  RUNNER_LABELS=test-label,cached \
+  /usr/local/bin/start-runner
+)
+if grep -Fxq -- '--runnergroup' <<<"${output}"; then
+  echo 'runner group flag was passed when RUNNER_GROUP was unset' >&2
+  exit 1
+fi
 
 rm /tmp/curl-args /tmp/config-args
 output=$(/usr/local/bin/start-runner)

@@ -19,11 +19,17 @@ if [[ ! -f .runner ]]; then
     exit 1
   fi
 
-  ./config.sh --unattended --replace \
-    --url "https://github.com/${ORG}" \
-    --token "${registration_token}" \
-    --name "${RUNNER_NAME}" \
+  config_args=(
+    --unattended --replace
+    --url "https://github.com/${ORG}"
+    --token "${registration_token}"
+    --name "${RUNNER_NAME}"
     --labels "${RUNNER_LABELS:-self-hosted,linux,cached}"
+  )
+  if [[ -n "${RUNNER_GROUP:-}" ]]; then
+    config_args+=(--runnergroup "${RUNNER_GROUP}")
+  fi
+  ./config.sh "${config_args[@]}"
 fi
 
 unset GH_PAT

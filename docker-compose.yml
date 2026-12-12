@@ -3,6 +3,7 @@
 #   1. Create a .env file with DOCKER_GID, CACHE_SERVER_URL, ORG_A_PAT, and ORG_B_PAT.
 #      CACHE_SERVER_URL must be reachable from job containers, usually http://<host-ip>:3000
 #      with no trailing slash. The PATs need the organization Self-hosted runners read/write permission.
+#      Optional: set TOJEMOC_RUNNER_GROUP=sofie to register tojemoc runners in that group.
 #   2. docker compose up -d
 
 x-runner-env: &runner-env
@@ -13,6 +14,7 @@ x-tojemoc-env: &tojemoc-env
   <<: *runner-env
   ORG: tojemoc
   GH_PAT: ${ORG_A_PAT:?set ORG_A_PAT in .env}
+  RUNNER_GROUP: ${TOJEMOC_RUNNER_GROUP:-}
 
 x-moltenmarshmallows-env: &moltenmarshmallows-env
   <<: *runner-env
