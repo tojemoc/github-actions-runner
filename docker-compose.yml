@@ -3,10 +3,12 @@
 #   1. Create a .env file with DOCKER_GID, CACHE_SERVER_URL, ORG_A_PAT, and ORG_B_PAT.
 #      CACHE_SERVER_URL must be reachable from job containers, usually http://<host-ip>:3000
 #      with no trailing slash. The PATs need the organization Self-hosted runners read/write permission.
+#      Optional cache bound: CACHE_MAX_SIZE_BYTES.
 #   2. docker compose up -d
 
 x-runner-env: &runner-env
   CUSTOM_ACTIONS_RESULTS_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}/   # trailing slash matters
+  ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/bin/cleanup-job
   RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,linux,cached}
 
 x-tojemoc-env: &tojemoc-env
@@ -59,6 +61,8 @@ services:
       STORAGE_FILESYSTEM_PATH: /data/cache
       DB_DRIVER: sqlite
       DB_SQLITE_PATH: /data/cache-server.db
+      CACHE_CLEANUP_OLDER_THAN_DAYS: ${CACHE_CLEANUP_OLDER_THAN_DAYS:-14}
+      CACHE_MAX_SIZE_BYTES: ${CACHE_MAX_SIZE_BYTES:-10737418240}
     # Runner-created job containers reach this through the host address.
     ports:
       - "3000:3000"
