@@ -4,9 +4,11 @@ USER root
 
 ARG TARGETARCH=amd64
 ARG NODE_VERSION=26.14.0
+ARG TOOL_CACHE_NODE_VERSION=22.23.5
 ARG GH_VERSION=2.106.0
 ARG ANDROID_CMDLINE_TOOLS_VERSION=17093898
 
+ENV RUNNER_TOOL_CACHE=/opt/hostedtoolcache
 ENV ANDROID_HOME=/usr/local/lib/android/sdk
 ENV ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
 ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
@@ -34,6 +36,22 @@ RUN set -eux; \
   grep " node-v${NODE_VERSION}-linux-${node_arch}.tar.xz\$" SHASUMS256.txt | sha256sum -c -; \
   tar -xJf "node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" --strip-components=1 -C /usr/local; \
   rm -f node-v*.tar.xz SHASUMS256.txt
+
+# Actions tool-cache Node.js for setup-node cache hits.
+RUN set -eux; \
+  case "${TARGETARCH}" in \
+    amd64) node_arch=x64 ;; \
+    arm64) node_arch=arm64 ;; \
+    *) echo "unsupported arch: ${TARGETARCH}"; exit 1 ;; \
+  esac; \
+  curl -fsSLO "https://nodejs.org/download/release/v${TOOL_CACHE_NODE_VERSION}/node-v${TOOL_CACHE_NODE_VERSION}-linux-${node_arch}.tar.gz"; \
+  curl -fsSLO "https://nodejs.org/download/release/v${TOOL_CACHE_NODE_VERSION}/SHASUMS256.txt"; \
+  grep " node-v${TOOL_CACHE_NODE_VERSION}-linux-${node_arch}.tar.gz\$" SHASUMS256.txt | sha256sum -c -; \
+  mkdir -p "${RUNNER_TOOL_CACHE}/node/${TOOL_CACHE_NODE_VERSION}/${node_arch}"; \
+  tar -xzf "node-v${TOOL_CACHE_NODE_VERSION}-linux-${node_arch}.tar.gz" --strip-components=1 -C "${RUNNER_TOOL_CACHE}/node/${TOOL_CACHE_NODE_VERSION}/${node_arch}"; \
+  touch "${RUNNER_TOOL_CACHE}/node/${TOOL_CACHE_NODE_VERSION}/${node_arch}.complete"; \
+  chown -R runner:docker "${RUNNER_TOOL_CACHE}/node"; \
+  rm -f node-v*.tar.gz SHASUMS256.txt
 
 # GitHub CLI
 RUN set -eux; \
