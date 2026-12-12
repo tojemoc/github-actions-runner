@@ -1,0 +1,101 @@
+# GitHub Actions cache server + self-hosted runners for the two GitHub orgs.
+# Usage:
+#   1. Create a .env file with DOCKER_GID, CACHE_SERVER_URL, ORG_A_PAT, and ORG_B_PAT.
+#      CACHE_SERVER_URL must be reachable from job containers, usually http://<host-ip>:3000
+#      with no trailing slash. The PATs need the organization Self-hosted runners read/write permission.
+#   2. docker compose up -d
+
+x-runner-env: &runner-env
+  CUSTOM_ACTIONS_RESULTS_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}/   # trailing slash matters
+  RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,linux,cached}
+
+x-tojemoc-env: &tojemoc-env
+  <<: *runner-env
+  ORG: tojemoc
+  GH_PAT: ${ORG_A_PAT:?set ORG_A_PAT in .env}
+
+x-moltenmarshmallows-env: &moltenmarshmallows-env
+  <<: *runner-env
+  ORG: moltenmarshmallows
+  GH_PAT: ${ORG_B_PAT:?set ORG_B_PAT in .env}
+
+x-runner: &runner
+  image: ghcr.io/tojemoc/actions-runner:latest
+  restart: unless-stopped
+  depends_on:
+    - cache-server
+  group_add:
+    - "${DOCKER_GID:?set DOCKER_GID in .env}"
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  labels:
+    com.centurylinklabs.watchtower.enable: "true"
+    com.centurylinklabs.watchtower.lifecycle.pre-update: /usr/local/bin/watchtower-pre-update
+  command: ["/usr/local/bin/start-runner"]
+
+services:
+  watchtower:
+    image: beatkind/watchtower
+    restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_POLL_INTERVAL=3600
+      - WATCHTOWER_LIFECYCLE_HOOKS=true
+      - WATCHTOWER_LABEL_ENABLE=true
+
+  cache-server:
+    image: ghcr.io/falcondev-oss/github-actions-cache-server:latest
+    restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    environment:
+      # Must be reachable from containers created by runner jobs, not only from the runners.
+      API_BASE_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}
+      STORAGE_DRIVER: filesystem
+      STORAGE_FILESYSTEM_PATH: /data/cache
+      DB_DRIVER: sqlite
+      DB_SQLITE_PATH: /data/cache-server.db
+    # Runner-created job containers reach this through the host address.
+    ports:
+      - "3000:3000"
+    volumes:
+      - cache-data:/data
+
+  # Separate services keep runner names stable; replicas would receive new
+  # hostnames after recreation and could not replace their old GitHub entries.
+  runner-tojemoc-1:
+    <<: *runner
+    environment:
+      <<: *tojemoc-env
+      RUNNER_NAME: tojemoc-runner-1
+
+  runner-tojemoc-2:
+    <<: *runner
+    environment:
+      <<: *tojemoc-env
+      RUNNER_NAME: tojemoc-runner-2
+
+  runner-tojemoc-3:
+    <<: *runner
+    environment:
+      <<: *tojemoc-env
+      RUNNER_NAME: tojemoc-runner-3
+
+  runner-tojemoc-4:
+    <<: *runner
+    environment:
+      <<: *tojemoc-env
+      RUNNER_NAME: tojemoc-runner-4
+
+  runner-moltenmarshmallows:
+    <<: *runner
+    environment:
+      <<: *moltenmarshmallows-env
+      RUNNER_NAME: moltenmarshmallows-runner-1
+
+volumes:
+  cache-data:

@@ -8,7 +8,7 @@ on:
     branches:
       - main
     paths:
-      - 'images/Dockerfile'
+      - 'images/**'
       - '.github/workflows/release-fork.yml'
 
 permissions:
@@ -37,14 +37,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
-        id: build-and-push
+      - name: Build Docker image
         uses: docker/build-push-action@v7
         with:
           context: ./images
           # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
           platforms: linux/amd64
           pull: true
+          load: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: Test runner startup registration flow
+        run: |
+          docker run --rm -i ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest bash -s < images/test-start-runner.sh
+
+      - name: Push Docker image
+        id: build-and-push
+        uses: docker/build-push-action@v7
+        with:
+          context: ./images
+          # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
+          platforms: linux/amd64
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest

@@ -6,13 +6,13 @@ on:
     branches:
       - main
     paths:
-      - 'images/Dockerfile'
+      - 'images/**'
       - '.github/workflows/build.yml'
   pull_request:
     branches:
       - '**'
     paths:
-      - 'images/Dockerfile'
+      - 'images/**'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -42,9 +42,13 @@ jobs:
         run: |
           docker run --rm ${{ github.sha }}:latest ./run.sh --version
 
+      - name: Test runner startup registration flow
+        run: |
+          docker run --rm -i ${{ github.sha }}:latest bash -s < images/test-start-runner.sh
+
       - name: Test workflow toolchain
         run: |
-          docker run --rm ${{ github.sha }}:latest bash -c 'set -euo pipefail; node --version; npm --version; gh --version; java -version; python3 --version; python3 -m pip --version; zip --version; test -x "$ANDROID_HOME/cmdline-tools/latest/bin/android"; test -d "$ANDROID_HOME/platform-tools"; test -d "$ANDROID_HOME/platforms/android-37.0"; test -d "$ANDROID_HOME/build-tools/37.0.0"; test -d "$ANDROID_HOME/ndk/27.1.12297006"; test -d "$ANDROID_HOME/cmake/3.30.5"'
+          docker run --rm ${{ github.sha }}:latest bash -c 'set -euo pipefail; node --version; npm --version; gh --version; java -version; python3 --version; python3 -m pip --version; zip --version; tool_node="$RUNNER_TOOL_CACHE/node/22.23.5/x64"; test "$("$tool_node/bin/node" --version)" = v22.23.5; test -x "$tool_node/bin/corepack"; test -f "$tool_node.complete"; test -x "$ANDROID_HOME/cmdline-tools/latest/bin/android"; test -d "$ANDROID_HOME/platform-tools"; test -d "$ANDROID_HOME/platforms/android-37.0"; test -d "$ANDROID_HOME/build-tools/37.0.0"; test -d "$ANDROID_HOME/ndk/27.1.12297006"; test -d "$ANDROID_HOME/cmake/3.30.5"'
 
       # Regression test for https://github.com/actions/runner/issues/4591.
       # Node.js 25+ links against libatomic.so.1, which the dotnet/runtime-deps base image does not ship,
