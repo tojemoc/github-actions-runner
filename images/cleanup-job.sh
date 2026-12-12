@@ -19,12 +19,39 @@ case "${workspace}" in
     ;;
 esac
 
-pipeline_dir=${workspace%/*}
+pipeline_dir=
+if [[ -n "${RUNNER_TEMP:-}" ]]; then
+  runner_temp=$(realpath -m -- "${RUNNER_TEMP}")
+  case "${runner_temp}" in
+    "${work_root}"/*/_temp)
+      pipeline_dir=${runner_temp%/*}
+      ;;
+    *)
+      echo "unexpected runner temp path ${runner_temp}; skipping workspace cleanup" >&2
+      exit 0
+      ;;
+  esac
+else
+  workspace_relative=${workspace#"${work_root}"/}
+  case "${workspace_relative}" in
+    */*/*)
+      echo "cannot identify pipeline directory from nested workspace ${workspace}; skipping workspace cleanup" >&2
+      exit 0
+      ;;
+    */*)
+      pipeline_dir=${workspace%/*}
+      ;;
+    *)
+      echo "unexpected workspace path ${workspace}; skipping workspace cleanup" >&2
+      exit 0
+      ;;
+  esac
+fi
 
-case "${pipeline_dir}" in
-  "${work_root}"/*) ;;
+case "${workspace}" in
+  "${pipeline_dir}"/*) ;;
   *)
-    echo "unexpected pipeline path ${pipeline_dir}; skipping workspace cleanup" >&2
+    echo "workspace ${workspace} is outside pipeline ${pipeline_dir}; skipping workspace cleanup" >&2
     exit 0
     ;;
 esac
