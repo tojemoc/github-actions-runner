@@ -3,18 +3,36 @@ set -euo pipefail
 
 pipeline_dir=/home/runner/_work/test-repo
 workspace=${pipeline_dir}/test-repo
-mkdir -p "${workspace}/nested"
+mkdir -p \
+  "${workspace}/nested" \
+  "${pipeline_dir}/secondary-checkout" \
+  "${pipeline_dir}/_actions/actions/checkout/v6" \
+  "${pipeline_dir}/_temp/job" \
+  "${pipeline_dir}/_tool/node"
 printf 'workspace data\n' > "${workspace}/nested/file"
+printf 'secondary checkout data\n' > "${pipeline_dir}/secondary-checkout/file"
+printf 'action cache\n' > "${pipeline_dir}/_actions/actions/checkout/v6/action.yml"
+printf 'runner temp\n' > "${pipeline_dir}/_temp/job/file"
+printf 'tool cache\n' > "${pipeline_dir}/_tool/node/file"
 sudo mkdir -p "${workspace}/root-owned"
 sudo chown root:root "${workspace}/root-owned"
 sudo chmod 0700 "${workspace}/root-owned"
 
 GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job
 
-if [[ -e "${pipeline_dir}" ]]; then
-  echo 'pipeline directory was not removed' >&2
+if [[ -e "${workspace}" || -e "${pipeline_dir}/secondary-checkout" ]]; then
+  echo 'job checkout directories were not removed' >&2
   exit 1
 fi
+for kept in \
+  "${pipeline_dir}/_actions/actions/checkout/v6/action.yml" \
+  "${pipeline_dir}/_temp/job/file" \
+  "${pipeline_dir}/_tool/node/file"; do
+  if [[ ! -f "${kept}" ]]; then
+    echo "runner-internal cache or bookkeeping was removed: ${kept}" >&2
+    exit 1
+  fi
+done
 
 canary=/tmp/cleanup-job-canary
 mkdir -p "${canary}/project"

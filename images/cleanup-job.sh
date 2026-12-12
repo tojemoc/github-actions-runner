@@ -31,5 +31,11 @@ esac
 
 if [[ -d "${pipeline_dir}" ]]; then
   echo "Cleaning job workspace ${pipeline_dir}"
-  sudo rm -rf --one-file-system -- "${pipeline_dir}"
+  shopt -s nullglob dotglob
+  for entry in "${pipeline_dir}"/*; do
+    case "${entry##*/}" in
+      _actions|_temp|_tool) continue ;;
+    esac
+    sudo rm -rf --one-file-system -- "${entry}"
+  done
 fi
