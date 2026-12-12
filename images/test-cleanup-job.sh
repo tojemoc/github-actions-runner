@@ -18,7 +18,7 @@ sudo mkdir -p "${workspace}/root-owned"
 sudo chown root:root "${workspace}/root-owned"
 sudo chmod 0700 "${workspace}/root-owned"
 
-RUNNER_TEMP="${pipeline_dir}/_temp" GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job
+RUNNER_WORKSPACE="${pipeline_dir}" GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job
 
 if [[ -e "${workspace}" || -e "${pipeline_dir}/secondary-checkout" ]]; then
   echo 'job checkout directories were not removed' >&2
@@ -38,7 +38,7 @@ nested_pipeline=/home/runner/_work/nested-repo
 nested_workspace=${nested_pipeline}/nested/checkout
 mkdir -p "${nested_workspace}" "${nested_pipeline}/_temp"
 printf 'nested checkout data\n' > "${nested_workspace}/file"
-RUNNER_TEMP="${nested_pipeline}/_temp" GITHUB_WORKSPACE="${nested_workspace}" /usr/local/bin/cleanup-job
+RUNNER_WORKSPACE="${nested_pipeline}" GITHUB_WORKSPACE="${nested_workspace}" /usr/local/bin/cleanup-job
 if [[ -e "${nested_pipeline}/nested" || ! -d "${nested_pipeline}/_temp" ]]; then
   echo 'nested workspace cleanup removed the wrong pipeline content' >&2
   exit 1
@@ -46,14 +46,14 @@ fi
 
 canary=/tmp/cleanup-job-canary
 mkdir -p "${canary}/project"
-GITHUB_WORKSPACE="${canary}/project" /usr/local/bin/cleanup-job 2>/dev/null
+RUNNER_WORKSPACE="${pipeline_dir}" GITHUB_WORKSPACE="${canary}/project" /usr/local/bin/cleanup-job 2>/dev/null
 if [[ ! -d "${canary}/project" ]]; then
   echo 'cleanup hook removed a directory outside the runner work root' >&2
   exit 1
 fi
 
 mkdir -p /home/runner/_work/guard
-GITHUB_WORKSPACE=/home/runner/_work /usr/local/bin/cleanup-job 2>/dev/null
+RUNNER_WORKSPACE=/home/runner/_work GITHUB_WORKSPACE=/home/runner/_work /usr/local/bin/cleanup-job 2>/dev/null
 if [[ ! -d /home/runner/_work/guard ]]; then
   echo 'cleanup hook removed the whole runner work root' >&2
   exit 1
