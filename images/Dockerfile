@@ -50,7 +50,7 @@ RUN set -eux; \
   mkdir -p "${RUNNER_TOOL_CACHE}/node/${TOOL_CACHE_NODE_VERSION}/${node_arch}"; \
   tar -xzf "node-v${TOOL_CACHE_NODE_VERSION}-linux-${node_arch}.tar.gz" --strip-components=1 -C "${RUNNER_TOOL_CACHE}/node/${TOOL_CACHE_NODE_VERSION}/${node_arch}"; \
   touch "${RUNNER_TOOL_CACHE}/node/${TOOL_CACHE_NODE_VERSION}/${node_arch}.complete"; \
-  chown -R runner:docker "${RUNNER_TOOL_CACHE}/node"; \
+  chown -R runner:docker "${RUNNER_TOOL_CACHE}"; \
   rm -f node-v*.tar.gz SHASUMS256.txt
 
 # GitHub CLI
