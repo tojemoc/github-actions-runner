@@ -43,6 +43,8 @@ case "${workspace}" in
 esac
 
 if [[ -d "${pipeline_dir}" ]]; then
+  # The runner starts hook scripts in the checkout; move out before deleting it.
+  cd "${work_root}"
   echo "Cleaning job workspace ${pipeline_dir}"
   shopt -s nullglob dotglob
   for entry in "${pipeline_dir}"/*; do

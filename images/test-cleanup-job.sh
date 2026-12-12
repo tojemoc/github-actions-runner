@@ -18,7 +18,7 @@ sudo mkdir -p "${workspace}/root-owned"
 sudo chown root:root "${workspace}/root-owned"
 sudo chmod 0700 "${workspace}/root-owned"
 
-RUNNER_WORKSPACE="${pipeline_dir}" GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job
+(cd "${workspace}" && RUNNER_WORKSPACE="${pipeline_dir}" GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job)
 
 if [[ -e "${workspace}" || -e "${pipeline_dir}/secondary-checkout" ]]; then
   echo 'job checkout directories were not removed' >&2
