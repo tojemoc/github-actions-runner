@@ -7,7 +7,11 @@ mkdir -p /tmp/test-bin
 cat > /tmp/test-bin/curl <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > /tmp/curl-args
-printf '{"token":"fresh-token"}'
+if [[ " $* " == *' --unix-socket '* ]]; then
+  printf '{"Name":"/root-runner-tojemoc-3"}'
+else
+  printf '{"token":"fresh-token"}'
+fi
 EOF
 
 cat > config.sh <<'EOF'
@@ -69,6 +73,16 @@ if grep -Fxq -- '--runnergroup' <<<"${output}"; then
   echo 'runner group flag was passed when RUNNER_GROUP was unset' >&2
   exit 1
 fi
+
+rm -f .runner /tmp/curl-args /tmp/config-args
+output=$(
+  PATH="/tmp/test-bin:$PATH" \
+  GH_PAT=secret \
+  ORG=tojemoc \
+  RUNNER_NAME_PREFIX=tojemoc-runner \
+  /usr/local/bin/start-runner
+)
+assert_output_line 'tojemoc-runner-3'
 
 rm /tmp/curl-args /tmp/config-args
 output=$(/usr/local/bin/start-runner)
