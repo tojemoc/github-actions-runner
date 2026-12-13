@@ -17,6 +17,12 @@ permissions:
   id-token: write
   attestations: write
 
+# Publishing latest is a last-writer-wins registry update. Serialize release
+# builds so an older run cannot finish after a newer one and regress the tag.
+concurrency:
+  group: runner-image-cd
+  cancel-in-progress: false
+
 jobs:
   publish-image:
     runs-on: ubuntu-latest
