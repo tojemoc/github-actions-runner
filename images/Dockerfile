@@ -90,6 +90,6 @@ RUN set -eux; \
 
 COPY start-runner.sh /usr/local/bin/start-runner
 COPY watchtower-pre-update.sh /usr/local/bin/watchtower-pre-update
-COPY cleanup-job.sh /usr/local/bin/cleanup-job
+COPY cleanup-job.sh /usr/local/bin/cleanup-job.sh
 
 USER runner
