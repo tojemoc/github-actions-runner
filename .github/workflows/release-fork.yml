@@ -57,6 +57,10 @@ jobs:
         run: |
           docker run --rm -i ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest bash -s < images/test-start-runner.sh
 
+      - name: Test job workspace cleanup hook
+        run: |
+          docker run --rm -i ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest bash -s < images/test-cleanup-job.sh
+
       - name: Push Docker image
         id: build-and-push
         uses: docker/build-push-action@v7
