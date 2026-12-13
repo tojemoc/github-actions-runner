@@ -1,0 +1,58 @@
+# shellcheck shell=bash
+# GitHub Actions runs bash with --noprofile --norc; BASH_ENV is how this hook still loads.
+_auto_apt_package_for_command() {
+  python3 - "$1" <<'PY'
+import sqlite3
+import sys
+
+try:
+    db = sqlite3.connect(
+        "file:/var/lib/command-not-found/commands.db?mode=ro", uri=True
+    )
+    row = db.execute(
+        """
+        SELECT packages.name
+        FROM commands
+        INNER JOIN packages ON packages.pkgID = commands.pkgID
+        WHERE commands.command = ?
+        ORDER BY packages.priority DESC
+        LIMIT 1
+        """,
+        (sys.argv[1],),
+    ).fetchone()
+except (OSError, sqlite3.Error):
+    row = None
+
+if row:
+    print(row[0])
+PY
+}
+
+command_not_found_handle() {
+  local command_name=$1
+  shift
+
+  if [[ -n ${AUTO_APT_INSTALL_ACTIVE:-} ]]; then
+    printf '%s: command not found\n' "$command_name" >&2
+    return 127
+  fi
+
+  local package
+  package=$(_auto_apt_package_for_command "$command_name")
+  if [[ -z $package ]]; then
+    printf '%s: command not found\n' "$command_name" >&2
+    return 127
+  fi
+
+  printf 'Installing missing command %s from apt package %s\n' "$command_name" "$package" >&2
+  local AUTO_APT_INSTALL_ACTIVE=1
+  if ! sudo apt-get update >&2; then
+    printf '%s: unable to refresh apt package metadata\n' "$command_name" >&2
+    return 127
+  fi
+  if ! sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$package" >&2; then
+    printf '%s: unable to install %s\n' "$command_name" "$package" >&2
+    return 127
+  fi
+  command "$command_name" "$@"
+}
