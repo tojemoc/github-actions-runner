@@ -20,6 +20,7 @@ RUN apt-get update \
     pkg-config \
     python3-pip \
     python3-venv \
+    ripgrep \
     xz-utils \
     zip \
   && rm -rf /var/lib/apt/lists/*
