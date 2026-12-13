@@ -6,6 +6,11 @@
 #      Optional cache bound: CACHE_MAX_SIZE_BYTES.
 #      Optional: set TOJEMOC_RUNNER_GROUP=sofie to register tojemoc runners in that group.
 #   2. docker compose up -d
+#
+# To share one cache server across several Docker hosts, run the base Compose file
+# on the cache host and this on every other host:
+#   docker compose -f docker-compose.yml -f docker-compose.no-cache.yml up -d
+# Set CACHE_SERVER_URL to the cache host's reachable address on every host.
 
 x-runner-env: &runner-env
   CUSTOM_ACTIONS_RESULTS_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}/   # trailing slash matters
@@ -26,8 +31,6 @@ x-moltenmarshmallows-env: &moltenmarshmallows-env
 x-runner: &runner
   image: ghcr.io/tojemoc/actions-runner:latest
   restart: unless-stopped
-  depends_on:
-    - cache-server
   group_add:
     - "${DOCKER_GID:?set DOCKER_GID in .env}"
   volumes:

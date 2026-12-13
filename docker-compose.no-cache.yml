@@ -1,0 +1,4 @@
+# Override for hosts that use another host's cache server.
+services:
+  cache-server:
+    profiles: ["disabled"]
