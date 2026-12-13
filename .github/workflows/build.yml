@@ -76,3 +76,7 @@ jobs:
         run: |
           docker run --rm ${{ github.sha }}:latest \
             bash -c 'set -euo pipefail; "$(command -v ldconfig || echo /sbin/ldconfig)" -p | grep -F -- "libatomic.so.1"'
+
+      - name: Remove local test image
+        if: always()
+        run: docker image rm "${{ github.sha }}:latest" || true
