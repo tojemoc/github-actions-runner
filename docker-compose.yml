@@ -9,7 +9,7 @@
 
 x-runner-env: &runner-env
   CUSTOM_ACTIONS_RESULTS_URL: ${CACHE_SERVER_URL:?set CACHE_SERVER_URL in .env}/   # trailing slash matters
-  ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/bin/cleanup-job
+  ACTIONS_RUNNER_HOOK_JOB_COMPLETED: /usr/local/bin/cleanup-job.sh
   RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,linux,cached}
 
 x-tojemoc-env: &tojemoc-env
