@@ -18,7 +18,45 @@ sudo mkdir -p "${workspace}/root-owned"
 sudo chown root:root "${workspace}/root-owned"
 sudo chmod 0700 "${workspace}/root-owned"
 
+eas_tmp=/tmp/runner/eas-build-local-nodejs/build
+yarn_tmp=/tmp/xfs-cleanup-test
+symlink_target=/home/runner/eas-symlink-target
+mkdir -p "${eas_tmp}" "${yarn_tmp}" "${symlink_target}/eas-build-local-nodejs"
+printf 'eas build data\n' > "${eas_tmp}/file"
+printf 'yarn temp data\n' > "${yarn_tmp}/file"
+printf 'symlink target data\n' > "${symlink_target}/eas-build-local-nodejs/file"
+ln -s "${symlink_target}" /tmp/eas-parent-symlink
+cat > /tmp/stubborn-daemon.sh <<'EOF'
+trap '' TERM
+while :; do
+  sleep 1
+done
+EOF
+bash -c 'exec -a org.gradle.launcher.daemon.bootstrap.GradleDaemon sleep 300' &
+bash -c 'exec -a org.jetbrains.kotlin.daemon.KotlinCompileDaemon sleep 300' &
+bash -c 'exec -a org.gradle.process.internal.worker.GradleWorkerMain bash /tmp/stubborn-daemon.sh' &
+sleep 0.2
+if ! pgrep -f 'org\.gradle\.process\.internal\.worker\.GradleWorkerMain' >/dev/null; then
+  echo 'stubborn Gradle worker test process did not start' >&2
+  exit 1
+fi
+
 (cd "${workspace}" && RUNNER_WORKSPACE="${pipeline_dir}" GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job.sh)
+
+if [[ -e /tmp/runner/eas-build-local-nodejs || -e "${yarn_tmp}" ]]; then
+  echo 'temporary Android or Yarn build state was not removed' >&2
+  exit 1
+fi
+if [[ ! -f "${symlink_target}/eas-build-local-nodejs/file" ]]; then
+  echo 'cleanup followed a symlinked temporary parent directory' >&2
+  exit 1
+fi
+if pgrep -f 'org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon' >/dev/null || \
+  pgrep -f 'org\.gradle\.process\.internal\.worker\.GradleWorkerMain' >/dev/null || \
+  pgrep -f 'org\.jetbrains\.kotlin\.daemon\.KotlinCompileDaemon' >/dev/null; then
+  echo 'Gradle or Kotlin build daemons were not stopped' >&2
+  exit 1
+fi
 
 if [[ -e "${workspace}" || -e "${pipeline_dir}/secondary-checkout" ]]; then
   echo 'job checkout directories were not removed' >&2
