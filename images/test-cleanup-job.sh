@@ -18,7 +18,26 @@ sudo mkdir -p "${workspace}/root-owned"
 sudo chown root:root "${workspace}/root-owned"
 sudo chmod 0700 "${workspace}/root-owned"
 
+eas_tmp=/tmp/runner/eas-build-local-nodejs/build
+yarn_tmp=/tmp/xfs-cleanup-test
+mkdir -p "${eas_tmp}" "${yarn_tmp}"
+printf 'eas build data\n' > "${eas_tmp}/file"
+printf 'yarn temp data\n' > "${yarn_tmp}/file"
+bash -c 'exec -a org.gradle.launcher.daemon.bootstrap.GradleDaemon sleep 300' &
+bash -c 'exec -a org.jetbrains.kotlin.daemon.KotlinCompileDaemon sleep 300' &
+
 (cd "${workspace}" && RUNNER_WORKSPACE="${pipeline_dir}" GITHUB_WORKSPACE="${workspace}" /usr/local/bin/cleanup-job.sh)
+
+if [[ -e /tmp/runner/eas-build-local-nodejs || -e "${yarn_tmp}" ]]; then
+  echo 'temporary Android or Yarn build state was not removed' >&2
+  exit 1
+fi
+sleep 1
+if pgrep -f 'org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon' >/dev/null || \
+  pgrep -f 'org\.jetbrains\.kotlin\.daemon\.KotlinCompileDaemon' >/dev/null; then
+  echo 'Gradle or Kotlin build daemons were not stopped' >&2
+  exit 1
+fi
 
 if [[ -e "${workspace}" || -e "${pipeline_dir}/secondary-checkout" ]]; then
   echo 'job checkout directories were not removed' >&2

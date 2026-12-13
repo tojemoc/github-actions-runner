@@ -3,6 +3,13 @@ set -euo pipefail
 
 work_root=/home/runner/_work
 workspace_input=${GITHUB_WORKSPACE:-}
+daemon_pattern='org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon|org\.gradle\.process\.internal\.worker\.GradleWorkerMain|org\.jetbrains\.kotlin\.daemon\.KotlinCompileDaemon'
+
+daemon_pids=$(pgrep -f "${daemon_pattern}" || true)
+if [[ -n "${daemon_pids}" ]]; then
+  sudo kill ${daemon_pids} 2>/dev/null || true
+fi
+sudo rm -rf --one-file-system -- /tmp/*/eas-build-local-nodejs /tmp/xfs-*
 
 if [[ -z "${workspace_input}" ]]; then
   echo 'GITHUB_WORKSPACE is not set; skipping workspace cleanup' >&2
