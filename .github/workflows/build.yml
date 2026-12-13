@@ -18,6 +18,12 @@ on:
 permissions:
   contents: read
 
+# These image builds are multi-GB and share a small self-hosted Docker host.
+# Serialize them instead of letting concurrent PRs fail while exporting layers.
+concurrency:
+  group: runner-image-ci
+  cancel-in-progress: false
+
 jobs:
   docker:
     # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
