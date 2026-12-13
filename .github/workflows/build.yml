@@ -18,6 +18,12 @@ on:
 permissions:
   contents: read
 
+# These image builds are multi-GB and share a small self-hosted Docker host.
+# Serialize them instead of letting concurrent PRs fail while exporting layers.
+concurrency:
+  group: runner-image-ci
+  cancel-in-progress: false
+
 jobs:
   docker:
     # Android NDK 27.1 has no Linux arm64 host toolchain; this image is amd64-only.
@@ -28,6 +34,15 @@ jobs:
 
       - name: Setup Docker buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          name: github-actions-runner-ci
+          keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       - name: Build Docker image
         uses: docker/build-push-action@v7
@@ -61,3 +76,7 @@ jobs:
         run: |
           docker run --rm ${{ github.sha }}:latest \
             bash -c 'set -euo pipefail; "$(command -v ldconfig || echo /sbin/ldconfig)" -p | grep -F -- "libatomic.so.1"'
+
+      - name: Remove local test image
+        if: always()
+        run: docker image rm "${{ github.sha }}:latest" || true
