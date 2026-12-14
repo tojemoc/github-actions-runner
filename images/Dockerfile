@@ -12,12 +12,10 @@ ENV RUNNER_TOOL_CACHE=/opt/hostedtoolcache
 ENV ANDROID_HOME=/usr/local/lib/android/sdk
 ENV ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
 ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
-ENV BASH_ENV=/usr/local/share/auto-apt-env
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     build-essential \
-    command-not-found \
     openjdk-21-jre-headless \
     pkg-config \
     python3-pip \
@@ -25,8 +23,6 @@ RUN apt-get update \
     ripgrep \
     xz-utils \
     zip \
-  && apt-get update \
-  && test -s /var/lib/command-not-found/commands.db \
   && rm -rf /var/lib/apt/lists/*
 
 # Node.js + npm/npx
@@ -93,7 +89,6 @@ RUN set -eux; \
   chown -R runner:runner "${ANDROID_HOME}"; \
   rm -f /tmp/android-cmdline-tools.zip
 
-COPY auto-apt-env /usr/local/share/auto-apt-env
 COPY start-runner.sh /usr/local/bin/start-runner
 COPY watchtower-pre-update.sh /usr/local/bin/watchtower-pre-update
 COPY cleanup-job.sh /usr/local/bin/cleanup-job.sh
