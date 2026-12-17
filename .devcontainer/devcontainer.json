@@ -6,7 +6,7 @@
     "ghcr.io/devcontainers/features/dotnet": {
       "version": "8.0.428"
     },
-    "ghcr.io/devcontainers/features/node:1": {
+    "ghcr.io/devcontainers/features/node:2": {
       "version": "20"
     },
     "ghcr.io/devcontainers/features/sshd:1": {
