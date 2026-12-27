@@ -56,6 +56,27 @@ services:
       - WATCHTOWER_LIFECYCLE_HOOKS=true
       - WATCHTOWER_LABEL_ENABLE=true
 
+  # Prune only unreferenced Docker data; owning runners already clean their labeled job resources.
+  # Rollback requires `docker compose rm -sf disk-janitor`; compose up does not remove orphans.
+  disk-janitor:
+    image: ghcr.io/tojemoc/actions-runner:latest
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID in .env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    command:
+      - bash
+      - -c
+      - |
+        while :; do
+          docker image prune --force
+          docker builder prune --force
+          sleep 3600
+        done
+
   cache-server:
     image: ghcr.io/falcondev-oss/github-actions-cache-server:latest
     restart: unless-stopped
