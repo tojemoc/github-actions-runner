@@ -56,6 +56,29 @@ services:
       - WATCHTOWER_LIFECYCLE_HOOKS=true
       - WATCHTOWER_LABEL_ENABLE=true
 
+  # Hourly Docker garbage collection. Volumes and Compose service containers are
+  # untouched, so cache-data, runner registration state, and runner-local caches survive.
+  disk-janitor:
+    image: ghcr.io/tojemoc/actions-runner:latest
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID in .env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    command:
+      - bash
+      - -c
+      - |
+        while :; do
+          docker container prune --force --filter 'label!=com.docker.compose.project'
+          docker image prune --all --force
+          docker builder prune --force
+          docker network prune --force
+          sleep 3600
+        done
+
   cache-server:
     image: ghcr.io/falcondev-oss/github-actions-cache-server:latest
     restart: unless-stopped
